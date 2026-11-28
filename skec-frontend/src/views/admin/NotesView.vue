@@ -230,9 +230,9 @@
 
             <div class="space-y-4">
               <AppSelect
-                v-model="bulkDownloadModal.category_id"
-                label="Category"
-                :options="bulkCategoryOptions"
+                v-model="bulkDownloadModal.subject_id"
+                label="Subject"
+                :options="bulkSubjectOptions"
               />
               <AppSelect
                 v-model="bulkDownloadModal.status"
@@ -242,7 +242,7 @@
             </div>
 
             <p class="text-xs text-gray-400 mt-3">
-              Select a specific category to download its notes, or choose All Categories to group notes into category folders inside the ZIP.
+              Select a specific subject to download its notes, or choose All Subjects to group notes into subject folders inside the ZIP.
             </p>
 
             <div class="flex justify-end gap-3 mt-6">
@@ -287,8 +287,8 @@ const subjectFilter  = ref('')
 
 // Filter dropdowns (with "All" option)
 const categoryFilterOptions = ref([{ value: '', label: 'All Categories' }])
-const bulkCategoryOptions   = ref([{ value: '', label: 'All Categories (Grouped by Folder)' }])
 const subjectFilterOptions  = ref([{ value: '', label: 'All Subjects' }])
+const bulkSubjectOptions    = ref([{ value: '', label: 'All Subjects (Grouped by Folder)' }])
 
 // Edit modal dropdowns (without "All" prefix)
 const categoryOptions = ref([])
@@ -442,12 +442,12 @@ const bulkDownloadModal = reactive({
   open: false,
   downloading: false,
   error: '',
-  category_id: '',
+  subject_id: '',
   status: '',
 })
 
 function openBulkDownloadModal() {
-  bulkDownloadModal.category_id = categoryFilter.value || ''
+  bulkDownloadModal.subject_id = subjectFilter.value || ''
   bulkDownloadModal.status = statusFilter.value || ''
   bulkDownloadModal.error = ''
   bulkDownloadModal.open = true
@@ -464,7 +464,7 @@ async function handleBulkDownload() {
   bulkDownloadModal.error = ''
   try {
     const res = await adminNotesApi.bulkDownload({
-      category_id: bulkDownloadModal.category_id || undefined,
+      subject_id: bulkDownloadModal.subject_id || undefined,
       status: bulkDownloadModal.status || undefined,
     })
     const disposition = res.headers?.['content-disposition'] || ''
@@ -516,12 +516,12 @@ onMounted(async () => {
     { value: '', label: 'All Categories' },
     ...cats.map(c => ({ value: String(c.id), label: c.name }))
   ]
-  bulkCategoryOptions.value = [
-    { value: '', label: 'All Categories (Grouped by Folder)' },
-    ...cats.map(c => ({ value: String(c.id), label: c.name }))
-  ]
   subjectFilterOptions.value = [
     { value: '', label: 'All Subjects' },
+    ...subs.map(s => ({ value: String(s.id), label: s.name }))
+  ]
+  bulkSubjectOptions.value = [
+    { value: '', label: 'All Subjects (Grouped by Folder)' },
     ...subs.map(s => ({ value: String(s.id), label: s.name }))
   ]
 

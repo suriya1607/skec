@@ -6,7 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\UploadNoteRequest;
 use App\Http\Requests\UpdateNoteRequest;
 use App\Models\Note;
-use App\Models\NoteCategory;
+use App\Models\NoteSubject;
 use App\Models\Notification;
 use App\Models\User;
 use App\Traits\ApiResponse;
@@ -250,11 +250,11 @@ class AdminNoteController extends Controller
         }
 
         $query = Note::query()->orderBy('title');
-        $category = null;
+        $subject = null;
 
-        if ($request->filled('category_id')) {
-            $category = NoteCategory::findOrFail((int) $request->category_id);
-            $query->hasCategory($category->id);
+        if ($request->filled('subject_id')) {
+            $subject = NoteSubject::findOrFail((int) $request->subject_id);
+            $query->where('subject_id', $subject->id);
         }
 
         if ($request->filled('status')) {
@@ -267,7 +267,7 @@ class AdminNoteController extends Controller
             return $this->error('No notes found for the selected filter.', 'no_notes', 404);
         }
 
-        $categoriesMap = NoteCategory::pluck('name', 'id')->toArray();
+        $subjectsMap = NoteSubject::pluck('name', 'id')->toArray();
 
         $tmpZipPath = tempnam(sys_get_temp_dir(), 'skec_notes_zip_');
         if ($tmpZipPath === false) {
@@ -292,27 +292,18 @@ class AdminNoteController extends Controller
             $baseName = $note->file_name ?: (Str::slug($note->title) . '.pdf');
             $safeName = preg_replace('/[\\\\\\/\\:\\*\\?\\"\\<\\>\\|]+/', '_', $baseName);
 
-            if ($category) {
-                $entryPath = $safeName;
-                $zipEntry = $this->uniqueZipEntryPath($entryPath, $usedPaths);
+            if ($subject) {
+                $zipEntry = $this->uniqueZipEntryPath($safeName, $usedPaths);
                 $zip->addFile($fullPath, $zipEntry);
                 $addedCount++;
             } else {
-                $catIds = $note->getCategoryIdsArray();
-                if (empty($catIds)) {
-                    $folder = 'Uncategorized';
-                    $zipEntry = $this->uniqueZipEntryPath("{$folder}/{$safeName}", $usedPaths);
-                    $zip->addFile($fullPath, $zipEntry);
-                    $addedCount++;
-                } else {
-                    foreach ($catIds as $cid) {
-                        $folderName = $categoriesMap[$cid] ?? "Category-{$cid}";
-                        $safeFolder = preg_replace('/[\\\\\\/\\:\\*\\?\\"\\<\\>\\|]+/', '_', $folderName);
-                        $zipEntry = $this->uniqueZipEntryPath("{$safeFolder}/{$safeName}", $usedPaths);
-                        $zip->addFile($fullPath, $zipEntry);
-                        $addedCount++;
-                    }
-                }
+                $folderName = $note->subject_id
+                    ? ($subjectsMap[$note->subject_id] ?? "Subject-{$note->subject_id}")
+                    : 'No Subject';
+                $safeFolder = preg_replace('/[\\\\\\/\\:\\*\\?\\"\\<\\>\\|]+/', '_', $folderName);
+                $zipEntry = $this->uniqueZipEntryPath("{$safeFolder}/{$safeName}", $usedPaths);
+                $zip->addFile($fullPath, $zipEntry);
+                $addedCount++;
             }
         }
 
@@ -323,9 +314,9 @@ class AdminNoteController extends Controller
             return $this->error('No note files found on disk for the selected filter.', 'no_files', 404);
         }
 
-        $zipFileName = $category
-            ? Str::slug($category->name) . '-notes.zip'
-            : 'all-notes-by-category.zip';
+        $zipFileName = $subject
+            ? Str::slug($subject->name) . '-notes.zip'
+            : 'all-notes-by-subject.zip';
 
         return response()->download($tmpZipPath, $zipFileName, [
             'Content-Type' => 'application/zip',
