@@ -106,7 +106,18 @@
             <span v-if="note.total_pages">{{ note.total_pages }} pages</span>
             <span>{{ note.file_size_formatted }}</span>
           </div>
-          <AppButton size="xs" variant="primary" @click.stop="openNote(note)">Open</AppButton>
+          <div class="flex items-center gap-2">
+            <AppButton
+              v-if="note.allow_download"
+              size="xs"
+              variant="secondary"
+              :loading="downloadingId === note.id"
+              @click.stop="downloadNote(note)"
+            >
+              <ArrowDownTrayIcon class="w-3.5 h-3.5" /> Download
+            </AppButton>
+            <AppButton size="xs" variant="primary" @click.stop="openNote(note)">Open</AppButton>
+          </div>
         </div>
       </div>
     </div>
@@ -128,7 +139,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter }   from 'vue-router'
 import { notesApi }    from '../../api/student/notes'
 import { debounce }    from '../../utils/helpers'
-import { DocumentTextIcon } from '@heroicons/vue/24/outline'
+import { DocumentTextIcon, ArrowDownTrayIcon } from '@heroicons/vue/24/outline'
 import AppInput      from '../../components/common/AppInput.vue'
 import AppButton     from '../../components/common/AppButton.vue'
 import AppEmptyState from '../../components/common/AppEmptyState.vue'
@@ -138,6 +149,7 @@ import { useNotificationsStore } from '../../stores/notifications'
 const router        = useRouter()
 const notifStore    = useNotificationsStore()
 const loading       = ref(false)
+const downloadingId = ref(null)
 const notes         = ref([])
 const categories    = ref([])
 const subjects      = ref([])
@@ -194,6 +206,24 @@ async function fetchNotes(p = 1) {
 }
 
 const debouncedFetch = debounce(() => fetchNotes(1), 300)
+
+async function downloadNote(note) {
+  if (downloadingId.value) return
+  downloadingId.value = note.id
+  try {
+    const res = await notesApi.download(note.id)
+    const url = window.URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = note.file_name || `${note.title || 'note'}.pdf`
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    window.URL.revokeObjectURL(url)
+  } finally {
+    downloadingId.value = null
+  }
+}
 
 async function openNote(note) {
   // Mark notification as read if unread

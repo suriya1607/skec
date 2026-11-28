@@ -12,6 +12,7 @@
       :zoom="zoom"
       :loading="isLoading"
       :note-id="noteId"
+      :allow-download="allowDownload"
       @prev="prevPage"
       @next="nextPage"
       @zoom-in="zoomIn"
@@ -89,6 +90,7 @@ const props = defineProps({
   studentName:       { type: String, default: '' },
   watermarkOpacity:  { type: Number, default: 0.15 },
   watermarkTemplate: { type: String, default: '{name} | {email} | {reg_no} | {date}' },
+  allowDownload:     { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['loaded', 'error'])

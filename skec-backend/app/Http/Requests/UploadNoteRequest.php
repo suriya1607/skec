@@ -23,6 +23,7 @@ class UploadNoteRequest extends FormRequest
             'subject_id'     => ['nullable', 'exists:note_subjects,id'],
             'file'           => ['required', 'file', 'mimes:pdf', "max:{$maxSizeKb}"],
             'status'         => ['nullable', 'in:published,draft'],
+            'allow_download' => ['nullable', 'boolean'],
         ];
     }
 

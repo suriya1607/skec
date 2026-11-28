@@ -8,6 +8,7 @@ export const adminNotesApi = {
     onUploadProgress: onProgress,
   }),
   update:       (id, data) => api.patch(`/admin/notes/${id}`, data),
-  delete:       (id)     => api.delete(`/admin/notes/${id}`),
-  toggleStatus: (id)     => api.patch(`/admin/notes/${id}/status`),
+  delete:         (id)     => api.delete(`/admin/notes/${id}`),
+  toggleStatus:   (id)     => api.patch(`/admin/notes/${id}/status`),
+  toggleDownload: (id)     => api.patch(`/admin/notes/${id}/download`),
 }

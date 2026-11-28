@@ -92,9 +92,10 @@ class AdminNoteController extends Controller
             'file_size'   => $file->getSize(),
             'file_hash'   => $fileHash,
             'mime_type'   => $file->getMimeType(),
-            'total_pages' => $totalPages,
-            'status'      => $request->status ?? 'draft',
-            'uploaded_by' => $request->user()->id,
+            'total_pages'    => $totalPages,
+            'status'         => $request->status ?? 'draft',
+            'allow_download' => $request->boolean('allow_download', false),
+            'uploaded_by'    => $request->user()->id,
             'published_at'=> ($request->status === 'published') ? now() : null,
         ]);
 
@@ -173,6 +174,19 @@ class AdminNoteController extends Controller
         }
 
         return $this->success($note, "Note status changed to {$status}");
+    }
+
+    public function toggleDownload(int $id): JsonResponse
+    {
+        $note = Note::findOrFail($id);
+        $allowDownload = !$note->allow_download;
+
+        $note->update([
+            'allow_download' => $allowDownload,
+        ]);
+
+        $label = $allowDownload ? 'enabled' : 'disabled';
+        return $this->success($note, "Note download {$label}");
     }
 
     /**

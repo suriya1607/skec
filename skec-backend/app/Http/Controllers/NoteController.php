@@ -11,6 +11,7 @@ use App\Services\NoteStreamService;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 
 class NoteController extends Controller
 {
@@ -77,11 +78,35 @@ class NoteController extends Controller
         }
 
         return $this->success([
-            'stream_url'  => url('/api/v1/notes/' . $note->id . '/stream'),
-            'note_id'     => $note->id,
-            'title'       => $note->title,
-            'total_pages' => $note->total_pages,
+            'stream_url'     => url('/api/v1/notes/' . $note->id . '/stream'),
+            'note_id'        => $note->id,
+            'title'          => $note->title,
+            'total_pages'    => $note->total_pages,
+            'allow_download' => (bool) $note->allow_download,
         ]);
+    }
+
+    public function download(Request $request, int $id): mixed
+    {
+        $note = Note::published()->findOrFail($id);
+        $user = $request->user();
+
+        // Verify student access to batch
+        if (!$user->isAdmin()) {
+            $courseIds = $user->profile?->getCourseIdsArray() ?? [];
+            $noteCatIds = $note->getCategoryIdsArray();
+            $hasAccess = !empty(array_intersect($courseIds, $noteCatIds));
+            abort_unless($hasAccess, 403, 'You do not have access to this note.');
+        }
+
+        abort_unless($note->allow_download, 403, 'Downloading is disabled for this note.');
+        abort_unless(Storage::disk('local')->exists($note->file_path), 404, 'File not found.');
+
+        return Storage::disk('local')->download(
+            $note->file_path,
+            $note->file_name,
+            ['Content-Type' => $note->mime_type ?: 'application/pdf']
+        );
     }
 
     public function stream(Request $request, int $id): mixed

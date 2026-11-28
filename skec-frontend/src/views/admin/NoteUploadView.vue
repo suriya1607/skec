@@ -58,6 +58,31 @@
           :options="[{value:'draft',label:'Draft'},{value:'published',label:'Published'}]"
         />
 
+        <!-- Allow Download toggle -->
+        <div class="flex items-center justify-between p-3 rounded-xl border border-gray-200 bg-gray-50">
+          <div>
+            <p class="text-sm font-medium text-gray-700">Allow Student Download</p>
+            <p class="text-xs text-gray-400 mt-0.5">When enabled, students can download this PDF file</p>
+          </div>
+          <button
+            type="button"
+            @click="form.allow_download = !form.allow_download"
+            :class="[
+              'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none',
+              form.allow_download ? 'bg-blue-600' : 'bg-gray-300'
+            ]"
+            :aria-checked="form.allow_download"
+            role="switch"
+          >
+            <span
+              :class="[
+                'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
+                form.allow_download ? 'translate-x-5' : 'translate-x-0'
+              ]"
+            />
+          </button>
+        </div>
+
         <div class="flex gap-3 pt-2">
           <AppButton type="submit" variant="primary" :loading="uploading">
             Upload Note
@@ -99,7 +124,7 @@ const fieldErrors     = reactive({})
 const categoryOptions = ref([])
 const subjectOptions  = ref([{ value: '', label: 'No Subject' }])
 
-const form = reactive({ file: null, title: '', description: '', category_ids: [], subject_id: '', status: 'draft' })
+const form = reactive({ file: null, title: '', description: '', category_ids: [], subject_id: '', status: 'draft', allow_download: false })
 
 function onFileSelected(file) {
   if (file && !form.title) {
@@ -119,6 +144,7 @@ async function handleUpload() {
   data.append('title', form.title)
   data.append('description', form.description)
   data.append('status', form.status)
+  data.append('allow_download', form.allow_download ? '1' : '0')
   if (form.subject_id)  data.append('subject_id', form.subject_id)
 
   // Append multiple category_ids

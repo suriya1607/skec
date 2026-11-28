@@ -46,6 +46,27 @@
       <template #cell-status="{ row }">
         <AppBadge :variant="row.status" :label="row.status" />
       </template>
+      <template #cell-allow_download="{ row }">
+        <button
+          type="button"
+          @click="toggleDownload(row)"
+          :class="[
+            'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors cursor-pointer',
+            row.allow_download
+              ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+              : 'bg-gray-50 text-gray-500 border-gray-200 hover:bg-gray-100'
+          ]"
+          :title="row.allow_download ? 'Disable student download' : 'Enable student download'"
+        >
+          <span
+            :class="[
+              'w-2 h-2 rounded-full',
+              row.allow_download ? 'bg-emerald-500' : 'bg-gray-400'
+            ]"
+          />
+          {{ row.allow_download ? 'Enabled' : 'Disabled' }}
+        </button>
+      </template>
       <template #cell-view_count="{ row }">
         <span class="text-gray-600">{{ row.view_count }}</span>
       </template>
@@ -120,6 +141,30 @@
                 :options="[{value:'draft',label:'Draft'},{value:'published',label:'Published'}]"
               />
 
+              <div class="flex items-center justify-between p-3 rounded-xl border border-gray-200 bg-gray-50">
+                <div>
+                  <p class="text-sm font-medium text-gray-700">Allow Student Download</p>
+                  <p class="text-xs text-gray-400 mt-0.5">When enabled, students can download this PDF file</p>
+                </div>
+                <button
+                  type="button"
+                  @click="editModal.form.allow_download = !editModal.form.allow_download"
+                  :class="[
+                    'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none',
+                    editModal.form.allow_download ? 'bg-blue-600' : 'bg-gray-300'
+                  ]"
+                  :aria-checked="editModal.form.allow_download"
+                  role="switch"
+                >
+                  <span
+                    :class="[
+                      'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
+                      editModal.form.allow_download ? 'translate-x-5' : 'translate-x-0'
+                    ]"
+                  />
+                </button>
+              </div>
+
               <div class="flex gap-3 pt-2">
                 <AppButton type="submit" variant="primary" :loading="editModal.saving">
                   Save Changes
@@ -176,9 +221,10 @@ const columns = [
   { key: 'title',       label: 'Title' },
   { key: 'categories',  label: 'Categories' },
   { key: 'subject',     label: 'Subject' },
-  { key: 'file_size',   label: 'Size' },
-  { key: 'status',      label: 'Status' },
-  { key: 'view_count',  label: 'Views' },
+  { key: 'file_size',      label: 'Size' },
+  { key: 'status',         label: 'Status' },
+  { key: 'allow_download', label: 'Download' },
+  { key: 'view_count',     label: 'Views' },
   { key: 'created_at',  label: 'Uploaded' },
   { key: 'actions',     label: '' },
 ]
@@ -195,6 +241,7 @@ const editModal = reactive({
     category_ids: [],
     subject_id: '',
     status: 'draft',
+    allow_download: false,
   }
 })
 
@@ -206,6 +253,7 @@ function openEditModal(note) {
   editModal.form.category_ids = (note.categories || []).map(c => c.id)
   editModal.form.subject_id = note.subject?.id ?? ''
   editModal.form.status = note.status
+  editModal.form.allow_download = Boolean(note.allow_download)
   editModal.error = ''
   editModal.open = true
 }
@@ -225,6 +273,7 @@ async function handleUpdate() {
       category_ids: editModal.form.category_ids,
       subject_id: editModal.form.subject_id || null,
       status: editModal.form.status,
+      allow_download: editModal.form.allow_download,
     }
     await adminNotesApi.update(editModal.noteId, payload)
     closeEditModal()
@@ -256,6 +305,16 @@ const debouncedFetch = debounce(() => fetchNotes(1), 300)
 async function toggleStatus(note) {
   await adminNotesApi.toggleStatus(note.id)
   note.status = note.status === 'published' ? 'draft' : 'published'
+}
+
+async function toggleDownload(note) {
+  const previous = Boolean(note.allow_download)
+  note.allow_download = !previous
+  try {
+    await adminNotesApi.toggleDownload(note.id)
+  } catch {
+    note.allow_download = previous
+  }
 }
 
 async function deleteNote(note) {

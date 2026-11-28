@@ -60,6 +60,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/notes', [NoteController::class, 'index']);
         Route::get('/notes/{id}/stream-token', [NoteController::class, 'getStreamToken']);
         Route::get('/notes/{id}/stream', [NoteController::class, 'stream'])->name('notes.stream');
+        Route::get('/notes/{id}/download', [NoteController::class, 'download']);
         Route::post('/notes/{id}/log', [NoteController::class, 'logAccess']);
         Route::get('student/categories', [CategoryController::class, 'StudentCategories']);
 
@@ -102,6 +103,7 @@ Route::prefix('v1')->group(function () {
             Route::patch('/notes/{id}', [AdminNoteController::class, 'update']);
             Route::delete('/notes/{id}', [AdminNoteController::class, 'destroy']);
             Route::patch('/notes/{id}/status', [AdminNoteController::class, 'toggleStatus']);
+            Route::patch('/notes/{id}/download', [AdminNoteController::class, 'toggleDownload']);
 
             // Categories
             Route::get('/categories', [CategoryController::class, 'index']);

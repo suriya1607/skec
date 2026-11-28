@@ -19,6 +19,7 @@ class Note extends Model
         'mime_type',
         'total_pages',
         'status',
+        'allow_download',
         'published_at',
         'uploaded_by',
         'view_count',
@@ -35,10 +36,11 @@ class Note extends Model
     ];
 
     protected $casts = [
-        'published_at' => 'datetime',
-        'file_size'    => 'integer',
-        'total_pages'  => 'integer',
-        'view_count'   => 'integer',
+        'published_at'   => 'datetime',
+        'file_size'      => 'integer',
+        'total_pages'    => 'integer',
+        'view_count'     => 'integer',
+        'allow_download' => 'boolean',
     ];
 
     // Relationships

@@ -18,6 +18,7 @@ class UpdateNoteRequest extends FormRequest
             'category_ids.*' => ['exists:note_categories,id'],
             'subject_id'     => ['nullable', 'exists:note_subjects,id'],
             'status'         => ['sometimes', 'in:published,draft'],
+            'allow_download' => ['sometimes', 'boolean'],
         ];
     }
 }

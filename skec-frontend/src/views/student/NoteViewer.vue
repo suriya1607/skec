@@ -27,6 +27,7 @@
       :student-name="authStore.user?.name || ''"
       :watermark-opacity="settingsStore.get('watermark_opacity', 0.15)"
       :watermark-template="settingsStore.get('watermark_text_template', '{name} | {email} | {reg_no} | {date}')"
+      :allow-download="allowDownload"
     />
   </div>
 </template>
@@ -44,9 +45,10 @@ const router        = useRouter()
 const authStore     = useAuthStore()
 const settingsStore = useSettingsStore()
 
-const isLoading  = ref(true)
-const loadError  = ref('')
-const streamUrl  = ref('')
+const isLoading     = ref(true)
+const loadError     = ref('')
+const streamUrl     = ref('')
+const allowDownload = ref(false)
 const noteId     = computed(() => parseInt(route.params.id))
 const lastSecurityLogAt = new Map()
 let originalGetDisplayMedia = null
@@ -99,6 +101,7 @@ onMounted(async () => {
     const data = res.data.data
 
     streamUrl.value = data.stream_url
+    allowDownload.value = Boolean(data.allow_download)
 
     // Log opened
     await notesApi.logAccess(noteId.value, { action: 'opened' })
