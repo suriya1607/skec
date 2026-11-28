@@ -35,6 +35,9 @@ class AdminNoteController extends Controller
         if ($request->filled('subject_id')) {
             $query->where('subject_id', $request->subject_id);
         }
+        if ($request->has('allow_download') && $request->input('allow_download') !== '' && $request->input('allow_download') !== null) {
+            $query->where('allow_download', filter_var($request->input('allow_download'), FILTER_VALIDATE_BOOLEAN));
+        }
 
         $notes = $query->orderBy('created_at', 'desc')->paginate(15);
 

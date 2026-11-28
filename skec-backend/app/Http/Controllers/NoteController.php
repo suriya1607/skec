@@ -51,6 +51,10 @@ class NoteController extends Controller
             $query->where('subject_id', $request->subject_id);
         }
 
+        if ($request->has('allow_download') && $request->input('allow_download') !== '' && $request->input('allow_download') !== null) {
+            $query->where('allow_download', filter_var($request->input('allow_download'), FILTER_VALIDATE_BOOLEAN));
+        }
+
         if ($request->has('search')) {
             $search = $request->search;
             $query->where(function ($q) use ($search) {

@@ -49,6 +49,23 @@
       </button>
     </div>
 
+    <!-- Downloadable filter tabs -->
+    <div class="flex gap-2 overflow-x-auto scrollbar-hide pb-2 mb-4">
+      <button
+        v-for="opt in downloadFilterOptions"
+        :key="opt.value"
+        @click="selectDownloadFilter(opt.value)"
+        :class="[
+          'flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-medium transition-all border',
+          downloadFilter === opt.value
+            ? 'bg-emerald-600 text-white border-emerald-600'
+            : 'bg-white text-gray-600 border-gray-200 hover:border-emerald-400',
+        ]"
+      >
+        {{ opt.label }}
+      </button>
+    </div>
+
     <!-- Search -->
     <div class="mb-6">
       <AppInput v-model="search" placeholder="Search notes…" @input="debouncedFetch" />
@@ -157,6 +174,13 @@ const meta          = ref(null)
 const search        = ref('')
 const selectedCategoryId = ref(null)
 const selectedSubjectId  = ref(null)
+const downloadFilter     = ref('')
+
+const downloadFilterOptions = [
+  { value: '', label: 'All Notes' },
+  { value: '1', label: 'Downloadable' },
+  { value: '0', label: 'Non-Downloadable' },
+]
 
 // Set of note IDs that have an unread notification for this student
 const unreadNoteIds = computed(() =>
@@ -186,6 +210,11 @@ function selectSubject(sub) {
   fetchNotes(1)
 }
 
+function selectDownloadFilter(val) {
+  downloadFilter.value = val
+  fetchNotes(1)
+}
+
 function isSubjectSelected(sub) {
   if (typeof sub === 'string') return selectedSubjectId.value === null
   return selectedSubjectId.value === sub.id
@@ -199,6 +228,7 @@ async function fetchNotes(p = 1) {
       search: search.value,
       category_id: selectedCategoryId.value,
       subject_id: selectedSubjectId.value,
+      allow_download: downloadFilter.value !== '' ? downloadFilter.value : undefined,
     })
     notes.value = res.data.data
     meta.value  = res.data.meta

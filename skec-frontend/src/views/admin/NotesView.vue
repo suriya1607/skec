@@ -11,6 +11,7 @@
     <div class="card mb-5 flex flex-wrap gap-4">
       <AppInput v-model="search" placeholder="Search notes…" class="flex-1 min-w-48" @input="debouncedFetch" />
       <AppSelect v-model="statusFilter"   :options="statusOptions"   class="w-40" @change="() => fetchNotes(1)" />
+      <AppSelect v-model="downloadFilter" :options="downloadOptions" class="w-44" @change="() => fetchNotes(1)" />
       <AppSelect v-model="categoryFilter" :options="categoryFilterOptions" class="w-48" @change="() => fetchNotes(1)" />
       <AppSelect v-model="subjectFilter"  :options="subjectFilterOptions"  class="w-48" @change="() => fetchNotes(1)" />
     </div>
@@ -49,7 +50,7 @@
       <template #cell-allow_download="{ row }">
         <button
           type="button"
-          @click="toggleDownload(row)"
+          @click="handleDownloadClick(row)"
           :class="[
             'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors cursor-pointer',
             row.allow_download
@@ -176,6 +177,36 @@
         </div>
       </Transition>
     </Teleport>
+
+    <!-- Enable Download Confirmation Modal -->
+    <Teleport to="body">
+      <Transition name="modal">
+        <div v-if="downloadConfirmModal.open" class="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div class="absolute inset-0 bg-black/40 backdrop-blur-sm" @click="closeDownloadConfirmModal" />
+          <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 animate-in">
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="text-lg font-semibold text-gray-900">Enable Student Download</h2>
+              <button @click="closeDownloadConfirmModal" class="p-1 rounded-lg hover:bg-gray-100 transition-colors">
+                <XMarkIcon class="w-5 h-5 text-gray-400" />
+              </button>
+            </div>
+            <p class="text-sm text-gray-600 mb-6">
+              Are you sure you want to enable download for
+              <span class="font-semibold text-gray-900">{{ downloadConfirmModal.note?.title }}</span>?
+              Students with access will be able to download this PDF file.
+            </p>
+            <div class="flex justify-end gap-3">
+              <AppButton variant="secondary" @click="closeDownloadConfirmModal" :disabled="downloadConfirmModal.saving">
+                Cancel
+              </AppButton>
+              <AppButton variant="primary" :loading="downloadConfirmModal.saving" @click="confirmEnableDownload">
+                Yes, Enable Download
+              </AppButton>
+            </div>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
   </div>
 </template>
 
@@ -200,6 +231,7 @@ const notes          = ref([])
 const meta           = ref(null)
 const search         = ref('')
 const statusFilter   = ref('')
+const downloadFilter = ref('')
 const categoryFilter = ref('')
 const subjectFilter  = ref('')
 
@@ -215,6 +247,12 @@ const statusOptions = [
   { value: '', label: 'All Statuses' },
   { value: 'published', label: 'Published' },
   { value: 'draft', label: 'Draft' },
+]
+
+const downloadOptions = [
+  { value: '', label: 'All Downloads' },
+  { value: '1', label: 'Download Enabled' },
+  { value: '0', label: 'Download Disabled' },
 ]
 
 const columns = [
@@ -292,6 +330,7 @@ async function fetchNotes(p = 1) {
       page: p,
       search: search.value || undefined,
       status: statusFilter.value || undefined,
+      allow_download: downloadFilter.value !== '' ? downloadFilter.value : undefined,
       category_id: categoryFilter.value || undefined,
       subject_id: subjectFilter.value || undefined,
     })
@@ -305,6 +344,37 @@ const debouncedFetch = debounce(() => fetchNotes(1), 300)
 async function toggleStatus(note) {
   await adminNotesApi.toggleStatus(note.id)
   note.status = note.status === 'published' ? 'draft' : 'published'
+}
+
+const downloadConfirmModal = reactive({
+  open: false,
+  saving: false,
+  note: null,
+})
+
+function handleDownloadClick(note) {
+  if (!note.allow_download) {
+    downloadConfirmModal.note = note
+    downloadConfirmModal.open = true
+    return
+  }
+  toggleDownload(note)
+}
+
+function closeDownloadConfirmModal() {
+  downloadConfirmModal.open = false
+  downloadConfirmModal.note = null
+}
+
+async function confirmEnableDownload() {
+  if (!downloadConfirmModal.note || downloadConfirmModal.saving) return
+  downloadConfirmModal.saving = true
+  try {
+    await toggleDownload(downloadConfirmModal.note)
+    closeDownloadConfirmModal()
+  } finally {
+    downloadConfirmModal.saving = false
+  }
 }
 
 async function toggleDownload(note) {
