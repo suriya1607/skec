@@ -98,6 +98,7 @@ Route::prefix('v1')->group(function () {
 
             // Notes (admin)
             Route::get('/notes', [AdminNoteController::class, 'index']);
+            Route::get('/notes/bulk-download', [AdminNoteController::class, 'bulkDownload']);
             Route::post('/notes', [AdminNoteController::class, 'store']);
             Route::get('/notes/{id}', [AdminNoteController::class, 'show']);
             Route::patch('/notes/{id}', [AdminNoteController::class, 'update']);

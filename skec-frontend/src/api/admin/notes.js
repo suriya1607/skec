@@ -11,4 +11,5 @@ export const adminNotesApi = {
   delete:         (id)     => api.delete(`/admin/notes/${id}`),
   toggleStatus:   (id)     => api.patch(`/admin/notes/${id}/status`),
   toggleDownload: (id)     => api.patch(`/admin/notes/${id}/download`),
+  bulkDownload:   (params) => api.get('/admin/notes/bulk-download', { params, responseType: 'blob' }),
 }

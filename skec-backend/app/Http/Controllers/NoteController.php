@@ -106,6 +106,22 @@ class NoteController extends Controller
         abort_unless($note->allow_download, 403, 'Downloading is disabled for this note.');
         abort_unless(Storage::disk('local')->exists($note->file_path), 404, 'File not found.');
 
+        $sessionToken = $request->header('X-Session-Token', '');
+        $sessionId = null;
+        if ($sessionToken) {
+            $hash = hash('sha256', $sessionToken);
+            $session = UserSession::where('session_token', $hash)->first();
+            $sessionId = $session?->id;
+        }
+
+        AccessLog::create([
+            'user_id'    => $user->id,
+            'note_id'    => $note->id,
+            'session_id' => $sessionId,
+            'action'     => 'downloaded',
+            'ip_address' => $request->ip(),
+        ]);
+
         return Storage::disk('local')->download(
             $note->file_path,
             $note->file_name,
@@ -155,7 +171,7 @@ class NoteController extends Controller
         $user = $request->user();
 
         $validated = $request->validate([
-            'action' => ['required', 'in:opened,closed,page_changed,screenshot_attempt,capture_attempt,print_attempt,copy_attempt'],
+            'action' => ['required', 'in:opened,closed,page_changed,screenshot_attempt,capture_attempt,print_attempt,copy_attempt,downloaded'],
             'page_number' => ['nullable', 'integer'],
             'duration_seconds' => ['nullable', 'integer'],
         ]);

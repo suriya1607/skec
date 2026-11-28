@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\UploadNoteRequest;
 use App\Http\Requests\UpdateNoteRequest;
 use App\Models\Note;
+use App\Models\NoteCategory;
 use App\Models\Notification;
 use App\Models\User;
 use App\Traits\ApiResponse;
@@ -240,5 +241,116 @@ class AdminNoteController extends Controller
         return response()->file($path, [
             'Content-Type' => 'application/pdf',
         ]);
+    }
+
+    public function bulkDownload(Request $request): mixed
+    {
+        if (!class_exists(\ZipArchive::class)) {
+            return $this->error('ZIP archive extension is not enabled on the server.', 'zip_unavailable', 500);
+        }
+
+        $query = Note::query()->orderBy('title');
+        $category = null;
+
+        if ($request->filled('category_id')) {
+            $category = NoteCategory::findOrFail((int) $request->category_id);
+            $query->hasCategory($category->id);
+        }
+
+        if ($request->filled('status')) {
+            $query->where('status', $request->status);
+        }
+
+        $notes = $query->get();
+
+        if ($notes->isEmpty()) {
+            return $this->error('No notes found for the selected filter.', 'no_notes', 404);
+        }
+
+        $categoriesMap = NoteCategory::pluck('name', 'id')->toArray();
+
+        $tmpZipPath = tempnam(sys_get_temp_dir(), 'skec_notes_zip_');
+        if ($tmpZipPath === false) {
+            return $this->error('Failed to create temporary ZIP file.', 'zip_error', 500);
+        }
+
+        $zip = new \ZipArchive();
+        if ($zip->open($tmpZipPath, \ZipArchive::CREATE | \ZipArchive::OVERWRITE) !== true) {
+            @unlink($tmpZipPath);
+            return $this->error('Failed to open temporary ZIP archive.', 'zip_error', 500);
+        }
+
+        $addedCount = 0;
+        $usedPaths = [];
+
+        foreach ($notes as $note) {
+            if (!$note->file_path || !Storage::disk('local')->exists($note->file_path)) {
+                continue;
+            }
+
+            $fullPath = Storage::disk('local')->path($note->file_path);
+            $baseName = $note->file_name ?: (Str::slug($note->title) . '.pdf');
+            $safeName = preg_replace('/[\\\\\\/\\:\\*\\?\\"\\<\\>\\|]+/', '_', $baseName);
+
+            if ($category) {
+                $entryPath = $safeName;
+                $zipEntry = $this->uniqueZipEntryPath($entryPath, $usedPaths);
+                $zip->addFile($fullPath, $zipEntry);
+                $addedCount++;
+            } else {
+                $catIds = $note->getCategoryIdsArray();
+                if (empty($catIds)) {
+                    $folder = 'Uncategorized';
+                    $zipEntry = $this->uniqueZipEntryPath("{$folder}/{$safeName}", $usedPaths);
+                    $zip->addFile($fullPath, $zipEntry);
+                    $addedCount++;
+                } else {
+                    foreach ($catIds as $cid) {
+                        $folderName = $categoriesMap[$cid] ?? "Category-{$cid}";
+                        $safeFolder = preg_replace('/[\\\\\\/\\:\\*\\?\\"\\<\\>\\|]+/', '_', $folderName);
+                        $zipEntry = $this->uniqueZipEntryPath("{$safeFolder}/{$safeName}", $usedPaths);
+                        $zip->addFile($fullPath, $zipEntry);
+                        $addedCount++;
+                    }
+                }
+            }
+        }
+
+        $zip->close();
+
+        if ($addedCount === 0) {
+            @unlink($tmpZipPath);
+            return $this->error('No note files found on disk for the selected filter.', 'no_files', 404);
+        }
+
+        $zipFileName = $category
+            ? Str::slug($category->name) . '-notes.zip'
+            : 'all-notes-by-category.zip';
+
+        return response()->download($tmpZipPath, $zipFileName, [
+            'Content-Type' => 'application/zip',
+        ])->deleteFileAfterSend(true);
+    }
+
+    private function uniqueZipEntryPath(string $path, array &$usedPaths): string
+    {
+        if (!isset($usedPaths[$path])) {
+            $usedPaths[$path] = 1;
+            return $path;
+        }
+
+        $info = pathinfo($path);
+        $dir = isset($info['dirname']) && $info['dirname'] !== '.' ? $info['dirname'] . '/' : '';
+        $name = $info['filename'];
+        $ext = isset($info['extension']) ? '.' . $info['extension'] : '';
+
+        $counter = $usedPaths[$path]++;
+        $candidate = "{$dir}{$name}_{$counter}{$ext}";
+        while (isset($usedPaths[$candidate])) {
+            $counter++;
+            $candidate = "{$dir}{$name}_{$counter}{$ext}";
+        }
+        $usedPaths[$candidate] = 1;
+        return $candidate;
     }
 }

@@ -105,6 +105,7 @@ const actionOptions = [
   { value: '',                   label: 'All Actions' },
   { value: 'opened',            label: 'Opened' },
   { value: 'closed',            label: 'Closed' },
+  { value: 'downloaded',        label: 'Downloaded' },
   { value: 'page_changed',      label: 'Page Changed' },
   { value: 'screenshot_attempt',label: 'Screenshot Attempt' },
   { value: 'capture_attempt',   label: 'Capture Attempt' },
@@ -127,6 +128,7 @@ function actionVariant(action) {
   const map = {
     opened:             'active',
     closed:             'inactive',
+    downloaded:         'pending',
     page_changed:       'gray',
     screenshot_attempt: 'danger',
     capture_attempt:    'danger',

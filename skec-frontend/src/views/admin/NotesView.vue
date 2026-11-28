@@ -2,9 +2,14 @@
   <div>
     <div class="flex items-center justify-between mb-6">
       <h1 class="text-2xl font-bold text-gray-900">Notes</h1>
-      <RouterLink to="/admin/notes/upload">
-        <AppButton variant="primary"><PlusIcon class="w-4 h-4" /> Upload Note</AppButton>
-      </RouterLink>
+      <div class="flex items-center gap-2">
+        <AppButton variant="secondary" @click="openBulkDownloadModal">
+          <ArrowDownTrayIcon class="w-4 h-4" /> Bulk Download ZIP
+        </AppButton>
+        <RouterLink to="/admin/notes/upload">
+          <AppButton variant="primary"><PlusIcon class="w-4 h-4" /> Upload Note</AppButton>
+        </RouterLink>
+      </div>
     </div>
 
     <!-- Filters -->
@@ -207,6 +212,51 @@
         </div>
       </Transition>
     </Teleport>
+
+    <!-- Bulk Download ZIP Modal -->
+    <Teleport to="body">
+      <Transition name="modal">
+        <div v-if="bulkDownloadModal.open" class="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div class="absolute inset-0 bg-black/40 backdrop-blur-sm" @click="closeBulkDownloadModal" />
+          <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 animate-in">
+            <div class="flex items-center justify-between mb-4">
+              <h2 class="text-lg font-semibold text-gray-900">Bulk Download Notes (ZIP)</h2>
+              <button @click="closeBulkDownloadModal" class="p-1 rounded-lg hover:bg-gray-100 transition-colors">
+                <XMarkIcon class="w-5 h-5 text-gray-400" />
+              </button>
+            </div>
+
+            <AppAlert v-if="bulkDownloadModal.error" type="error" :message="bulkDownloadModal.error" class="mb-4" />
+
+            <div class="space-y-4">
+              <AppSelect
+                v-model="bulkDownloadModal.category_id"
+                label="Category"
+                :options="bulkCategoryOptions"
+              />
+              <AppSelect
+                v-model="bulkDownloadModal.status"
+                label="Status"
+                :options="statusOptions"
+              />
+            </div>
+
+            <p class="text-xs text-gray-400 mt-3">
+              Select a specific category to download its notes, or choose All Categories to group notes into category folders inside the ZIP.
+            </p>
+
+            <div class="flex justify-end gap-3 mt-6">
+              <AppButton variant="secondary" @click="closeBulkDownloadModal" :disabled="bulkDownloadModal.downloading">
+                Cancel
+              </AppButton>
+              <AppButton variant="primary" :loading="bulkDownloadModal.downloading" @click="handleBulkDownload">
+                <ArrowDownTrayIcon class="w-4 h-4" /> Download ZIP
+              </AppButton>
+            </div>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
   </div>
 </template>
 
@@ -216,7 +266,7 @@ import { adminNotesApi }      from '../../api/admin/notes'
 import { adminCategoriesApi } from '../../api/admin/categories'
 import { adminSubjectsApi }   from '../../api/admin/subjects'
 import { formatDate, debounce } from '../../utils/helpers'
-import { PlusIcon, PencilIcon, XMarkIcon } from '@heroicons/vue/24/outline'
+import { PlusIcon, PencilIcon, XMarkIcon, ArrowDownTrayIcon } from '@heroicons/vue/24/outline'
 import AppAlert       from '../../components/common/AppAlert.vue'
 import AppInput       from '../../components/common/AppInput.vue'
 import AppSelect      from '../../components/common/AppSelect.vue'
@@ -237,6 +287,7 @@ const subjectFilter  = ref('')
 
 // Filter dropdowns (with "All" option)
 const categoryFilterOptions = ref([{ value: '', label: 'All Categories' }])
+const bulkCategoryOptions   = ref([{ value: '', label: 'All Categories (Grouped by Folder)' }])
 const subjectFilterOptions  = ref([{ value: '', label: 'All Subjects' }])
 
 // Edit modal dropdowns (without "All" prefix)
@@ -387,6 +438,64 @@ async function toggleDownload(note) {
   }
 }
 
+const bulkDownloadModal = reactive({
+  open: false,
+  downloading: false,
+  error: '',
+  category_id: '',
+  status: '',
+})
+
+function openBulkDownloadModal() {
+  bulkDownloadModal.category_id = categoryFilter.value || ''
+  bulkDownloadModal.status = statusFilter.value || ''
+  bulkDownloadModal.error = ''
+  bulkDownloadModal.open = true
+}
+
+function closeBulkDownloadModal() {
+  bulkDownloadModal.open = false
+  bulkDownloadModal.error = ''
+}
+
+async function handleBulkDownload() {
+  if (bulkDownloadModal.downloading) return
+  bulkDownloadModal.downloading = true
+  bulkDownloadModal.error = ''
+  try {
+    const res = await adminNotesApi.bulkDownload({
+      category_id: bulkDownloadModal.category_id || undefined,
+      status: bulkDownloadModal.status || undefined,
+    })
+    const disposition = res.headers?.['content-disposition'] || ''
+    const match = disposition.match(/filename="?([^"]+)"?/i)
+    const filename = match ? match[1] : 'notes.zip'
+    const url = window.URL.createObjectURL(new Blob([res.data], { type: 'application/zip' }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = filename
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    window.URL.revokeObjectURL(url)
+    closeBulkDownloadModal()
+  } catch (err) {
+    if (err.response?.data instanceof Blob) {
+      try {
+        const text = await err.response.data.text()
+        const json = JSON.parse(text)
+        bulkDownloadModal.error = json.message || 'Failed to download ZIP.'
+      } catch {
+        bulkDownloadModal.error = 'Failed to download ZIP.'
+      }
+    } else {
+      bulkDownloadModal.error = err.response?.data?.message || 'Failed to download ZIP.'
+    }
+  } finally {
+    bulkDownloadModal.downloading = false
+  }
+}
+
 async function deleteNote(note) {
   if (!confirm(`Delete "${note.title}"?`)) return
   await adminNotesApi.delete(note.id)
@@ -405,6 +514,10 @@ onMounted(async () => {
 
   categoryFilterOptions.value = [
     { value: '', label: 'All Categories' },
+    ...cats.map(c => ({ value: String(c.id), label: c.name }))
+  ]
+  bulkCategoryOptions.value = [
+    { value: '', label: 'All Categories (Grouped by Folder)' },
     ...cats.map(c => ({ value: String(c.id), label: c.name }))
   ]
   subjectFilterOptions.value = [
